@@ -1,0 +1,215 @@
+Lumen: Işığın Unuttuğu Tavşan - C# Unity Scriptleri
+
+Bu scriptler Unity Oyun Motoru (2D veya 3D) için tasarlanmıştır.
+
+1. LumenController.cs
+
+Lumen'in hareketini ve temel etkileşimlerini kontrol eder.
+
+using UnityEngine;
+using System.Collections;
+
+public class LumenController : MonoBehaviour
+{
+    [Header("Hareket Ayarları")]
+    public float normalHiz = 5f;
+    public float kirmiziModHizi = 8f; // Kırmızı modda daha hızlı
+    public float ziplamaGucu = 7f;
+
+    private Rigidbody2D rb;
+    private SpectrumManager spectrumManager;
+    private Vector2 hareketGirdisi;
+
+    void Start()
+    {
+        rb = GetComponent<Rigidbody2D>();
+        spectrumManager = GetComponent<SpectrumManager>();
+    }
+
+    void Update()
+    {
+        // Hareket Girdisi
+        float moveX = Input.GetAxis("Horizontal");
+        hareketGirdisi = new Vector2(moveX, 0);
+
+        // Zıplama
+        if (Input.GetButtonDown("Jump") && Mathf.Abs(rb.velocity.y) < 0.001f)
+        {
+            rb.AddForce(Vector2.up * ziplamaGucu, ForceMode2D.Impulse);
+        }
+
+        // Mod Değiştirme (1: Kırmızı, 2: Mavi, 3: Yeşil)
+        if (Input.GetKeyDown(KeyCode.Alpha1)) spectrumManager.ModDegistir(SpectrumManager.ZihinModu.Kirmizi);
+        if (Input.GetKeyDown(KeyCode.Alpha2)) spectrumManager.ModDegistir(SpectrumManager.ZihinModu.Mavi);
+        if (Input.GetKeyDown(KeyCode.Alpha3)) spectrumManager.ModDegistir(SpectrumManager.ZihinModu.Yesil);
+    }
+
+    void FixedUpdate()
+    {
+        // Moduna göre hız belirle
+        float aktifHiz = (spectrumManager.mevcutMod == SpectrumManager.ZihinModu.Kirmizi) ? kirmiziModHizi : normalHiz;
+        rb.velocity = new Vector2(hareketGirdisi.x * aktifHiz, rb.velocity.y);
+    }
+}
+
+
+2. SpectrumManager.cs
+
+Oyunun kalbi burasıdır. Lumen'in zihin modlarını (Renkleri) yönetir.
+
+using UnityEngine;
+using UnityEngine.Rendering.Universal; // URP Light 2D için (Eğer URP kullanıyorsan)
+
+public class SpectrumManager : MonoBehaviour
+{
+    public enum ZihinModu { Normal, Kirmizi, Mavi, Yesil }
+    public ZihinModu mevcutMod = ZihinModu.Normal;
+
+    [Header("Görsel Referanslar")]
+    public SpriteRenderer spriteRenderer;
+    public Light2D lumenIsigi; // Lumen'in yaydığı ışık
+
+    [Header("Mod Renkleri")]
+    public Color normalRenk = Color.white;
+    public Color kirmiziRenk = Color.red;   // Şiddet/Dürtü
+    public Color maviRenk = Color.cyan;     // Halüsinasyon/Kaçış
+    public Color yesilRenk = Color.green;   // Mantık/Savunma
+
+    public void ModDegistir(ZihinModu yeniMod)
+    {
+        mevcutMod = yeniMod;
+        
+        // Zihin çöküşü kontrolü veya ses efektleri buraya eklenebilir
+        RengiGuncelle();
+        YetenekleriUygula();
+    }
+
+    void RengiGuncelle()
+    {
+        Color hedefRenk = normalRenk;
+        switch (mevcutMod)
+        {
+            case ZihinModu.Kirmizi: hedefRenk = kirmiziRenk; break;
+            case ZihinModu.Mavi: hedefRenk = maviRenk; break;
+            case ZihinModu.Yesil: hedefRenk = yesilRenk; break;
+        }
+
+        spriteRenderer.color = hedefRenk;
+        if(lumenIsigi != null) lumenIsigi.color = hedefRenk;
+    }
+
+    void YetenekleriUygula()
+    {
+        // MAVİ MOD: Duvarlardan geçme (Layer Collision Matrix ile oynanabilir)
+        if (mevcutMod == ZihinModu.Mavi)
+        {
+            Physics2D.IgnoreLayerCollision(LayerMask.NameToLayer("Player"), LayerMask.NameToLayer("HayaletDuvar"), true);
+        }
+        else
+        {
+            Physics2D.IgnoreLayerCollision(LayerMask.NameToLayer("Player"), LayerMask.NameToLayer("HayaletDuvar"), false);
+        }
+
+        // YESİL MOD: Gizli şeyleri görme
+        // Bu kısım genellikle shader veya obje aktivasyonu ile yapılır.
+        Debug.Log("Zihin Modu Değişti: " + mevcutMod.ToString());
+    }
+}
+
+
+3. NarrativeTrigger.cs
+
+Hikayeyi anlatan metin tetikleyicileri.
+
+using UnityEngine;
+using TMPro; // TextMeshPro kullanımı için
+
+public class NarrativeTrigger : MonoBehaviour
+{
+    [TextArea]
+    public string hikayeMetni; // "1.1 — Doğum Odası: Lumen ışığı tanrı gibi algılar."
+    public float ekrandaKalmaSuresi = 4f;
+
+    public TextMeshProUGUI uiText; // Ekranda yazacak UI elemanı
+
+    private void OnTriggerEnter2D(Collider2D other)
+    {
+        if (other.CompareTag("Player"))
+        {
+            StartCoroutine(MetniGoster());
+        }
+    }
+
+    IEnumerator MetniGoster()
+    {
+        uiText.text = ""; // Önce temizle
+        
+        // Daktilo efekti ile yazdır
+        foreach (char harf in hikayeMetni)
+        {
+            uiText.text += harf;
+            yield return new WaitForSeconds(0.05f);
+        }
+
+        yield return new WaitForSeconds(ekrandaKalmaSuresi);
+        uiText.text = "";
+        
+        // Tekrar tetiklenmemesi için objeyi yok et veya pasif yap
+        gameObject.SetActive(false); 
+    }
+}
+
+
+4. .gitignore (Çok Önemli!)
+
+Eğer Visual Studio otomatik oluşturmadıysa, proje klasöründe .gitignore adında bir dosya oluşturup içine bunları yapıştırmalısın. Bu dosya gereksiz dosyaların (Library, Temp vb.) yüklenmesini engeller.
+
+# This .gitignore file should be placed at the root of your Unity project directory
+#
+# Get latest from [https://github.com/github/gitignore/blob/main/Unity.gitignore](https://github.com/github/gitignore/blob/main/Unity.gitignore)
+#
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# MemoryCaptures can get excessive
+/[Mm]emoryCaptures/
+
+# Asset meta data should only be ignored when the corresponding asset is also ignored
+!/[Aa]ssets/**/*.meta
+
+# Uncomment this line if you wish to ignore the asset store tools plugin
+# /[Aa]ssets/AssetStoreTools*
+
+# Autogenerated Jetbrains Rider plugin
+/[Aa]ssets/Plugins/Editor/JetBrains*
+
+# Visual Studio cache directory
+.vs/
+/ExportedObj/
+.consulo/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.VC.db
+
+# Unity3D generated meta files
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# Parallels
+.DS_Store
